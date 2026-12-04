@@ -91,17 +91,19 @@ DoBattle:
 	call EmptyBattleTextbox
 	call LoadTilemapToTempTilemap
 
-	call SetEnemyTurn
-	call SpikesDamage
-	call SwitchInEffects
-
 	ld a, [wLinkMode]
 	and a
-	jr z, .not_linked_2
+	jr nz, .linked_effects
+	ld a, [wDifficulty]
+	cp DIFFICULTY_HARD
+	jr z, .player_first
+	call .enemy_then_player
+	jr .skip_effects
 
+.linked_effects
 	ldh a, [hSerialConnectionStatus]
 	cp USING_INTERNAL_CLOCK
-	jr nz, .skipEffects
+	jr nz, .link_enemy_first
 
 	xor a
 	ld [wEnemySwitchMonIndex], a
@@ -110,19 +112,34 @@ DoBattle:
 	call BreakAttraction
 	call EnemySwitch
 
+.player_first
+	call .player_effects
+	call .enemy_effects
 	call SetPlayerTurn
-	call SpikesDamage
-	call SwitchInEffects
-	jr .skipEffects
+	jr .skip_effects
 
-.not_linked_2
-	call SetPlayerTurn
-	call SpikesDamage
-	call SwitchInEffects
+.link_enemy_first
+	call .enemy_then_player
+	call SetEnemyTurn
 
-.skipEffects
-    call FieldWeather
+.skip_effects
+	call FieldWeather
 	jp BattleTurn
+
+.enemy_then_player
+	call .enemy_effects
+	jr .player_effects
+
+.enemy_effects
+	call SetEnemyTurn
+	jr .switch_in_effects
+
+.player_effects
+	call SetPlayerTurn
+
+.switch_in_effects
+	call SpikesDamage
+	jp SwitchInEffects
 
 WildFled_EnemyFled_LinkBattleCanceled:
 	call SafeLoadTempTilemapToTilemap
@@ -504,13 +521,13 @@ DetermineMoveOrder:
 	ld a, [wTrickRoomCount]
 	and a
 	jr z, .speed_check
-	call CompareBattleEffectiveSpeed
+	newfarcall CompareBattleEffectiveSpeed
 	jr z, .speed_tie
 	jp nc, .enemy_first
 	jp .player_first
 
 .speed_check
-	call CompareBattleEffectiveSpeed
+	newfarcall CompareBattleEffectiveSpeed
 	jr z, .speed_tie
 	jp nc, .player_first
 	jp .enemy_first
@@ -534,69 +551,6 @@ DetermineMoveOrder:
 
 .enemy_first
 	and a
-	ret
-
-CompareBattleEffectiveSpeed:
-	call LoadPlayerEffectiveSpeed
-	call LoadEnemyEffectiveSpeed
-	ld de, hMultiplicand + 1
-	ld hl, hEnemyMonSpeed
-	ld c, 2
-	jp CompareBytes
-
-LoadPlayerEffectiveSpeed:
-	ld a, [wBattleMonSpecies]
-	ld hl, wBattleMonSpeed
-	ld de, hMultiplicand + 1
-	jr LoadEffectiveSpeed
-
-LoadEnemyEffectiveSpeed:
-	ld a, [wEnemyMonSpecies]
-	ld hl, wEnemyMonSpeed
-	ld de, hEnemyMonSpeed
-
-LoadEffectiveSpeed:
-	; Copy the already-calculated battle speed into a scratch buffer, then
-	; apply any active weather ability boost there. This keeps the stored
-	; battle stats unchanged, so weather changes and repeated checks can't
-	; compound the boost. The temporary value is capped to the normal 999
-	; in-battle stat limit before being used for ordering or display.
-	push bc
-	ld b, a
-	ld a, [hli]
-	ld [de], a
-	inc de
-	ld a, [hl]
-	ld [de], a
-	ld a, b
-	call DoesMonHaveWeatherSpeedAbility
-	jr nc, .done
-	ld a, [de]
-	add a
-	ld [de], a
-	dec de
-	ld a, [de]
-	adc a
-	ld [de], a
-	inc de
-	ld a, [de]
-	ld c, a
-	dec de
-	ld a, [de]
-	cp HIGH(MAX_STAT_VALUE)
-	jr c, .done
-	jr nz, .cap
-	ld a, c
-	cp LOW(MAX_STAT_VALUE)
-	jr c, .done
-.cap
-	ld a, HIGH(MAX_STAT_VALUE)
-	ld [de], a
-	inc de
-	ld a, LOW(MAX_STAT_VALUE)
-	ld [de], a
-.done
-	pop bc
 	ret
 
 DoesMonHaveWeatherSpeedAbility:
@@ -1218,6 +1172,10 @@ Core_MagicGuardPokemon:
     db YVELTAL
     db LOPUNNY
     db DEOXYS
+    db MIMIKYU
+    db MISMAGIUS
+    db MILOTIC
+    db RAPIDASH
     db -1
 
 Core_SpikesImmunePokemon: ; magic guard + levitate
@@ -1962,6 +1920,7 @@ HandleWeather:
 
 	xor a
 	ld [wBattleWeather], a
+	ld [wStrongWeather], a
 	ret
 
 .continues
@@ -2193,15 +2152,19 @@ GetEighthMaxHP:
 .end
 	ret
 
+GetSixthMaxHP:
+	ld a, 6
+	jr GetFractionMaxHP
+
 GetTenthMaxHP:
-; output: bc
+	ld a, 10
+GetFractionMaxHP:
+	ldh [hDivisor], a
 	call GetMaxHP
 	ld a, b
 	ldh [hDividend + 0], a
 	ld a, c
 	ldh [hDividend + 1], a
-	ld a, 10
-	ldh [hDivisor], a
 	ld b, 2
 	call Divide
 	ldh a, [hQuotient + 2]
@@ -3842,6 +3805,7 @@ AreThePlayerMonMovesEffectiveAgainstOTMon:
 	ld b, 0
 	add hl, bc ; increment hl to to current enemy mon in the loop
 	ld a, [hl] ; a is the current enemy mon
+	push af
 	dec a
 	ld hl, BaseData + BASE_TYPES
 	ld bc, BASE_DATA_SIZE
@@ -3850,6 +3814,8 @@ AreThePlayerMonMovesEffectiveAgainstOTMon:
 	ld bc, BASE_CATCH_RATE - BASE_TYPES
 	ld a, BANK(BaseData)
 	call FarCopyBytes ; at this point wEnemyMonType contains both enemy types in de
+	pop af
+	ld c, a
     ld hl, wBattleMonMoves ; load player moves
 	ld e, NUM_MOVES + 1 ; didn't have much choice but to override e
 .checkmove
@@ -3861,6 +3827,7 @@ AreThePlayerMonMovesEffectiveAgainstOTMon:
 	inc hl ; increment to next move
 	push hl
 	push de
+	push bc
 	dec a
 	ld hl, Moves
 	ld bc, MOVE_LENGTH
@@ -3869,7 +3836,9 @@ AreThePlayerMonMovesEffectiveAgainstOTMon:
 	ld a, BANK(Moves)
 	call FarCopyBytes
 	call SetPlayerTurn
-	callfar BattleCheckTypeMatchup ; consider type matchup
+	pop bc
+	ld hl, wEnemyMonType1
+	newfarcall BattleCheckTypeMatchupForSpecies
 	pop de
 	pop hl
 	ld a, [wTypeMatchup]
@@ -4816,8 +4785,12 @@ SpikesDamage:
 	push hl
 	push de
 
-	ld de, ANIM_ENEMY_STAT_DOWN
 	call SwitchTurnCore
+	ld de, ANIM_ENEMY_STAT_DOWN
+	call HasUserFainted
+	jr nz, .play_stat_down
+	ld de, ANIM_STAT_DOWN_TARGET_ONLY
+.play_stat_down
 	call Call_PlayBattleAnim
 	farcall BattleCommand_SpeedDown
 	farcall BattleCommand_StatDownMessage
@@ -4834,6 +4807,9 @@ FieldWeather:
     ld a, [wBattleWeather]
 	cp WEATHER_NONE
 	jr nz, .doWeather
+	ld a, [wStrongWeather]
+	and a
+	ret nz
 
 ; set weather and count to 255 turns
     ld a, 255
@@ -5046,7 +5022,7 @@ SwitchInEffects:
     ret
 
 .TauntMons
-	db SNEASLER, HAWLUCHA, MISMAGIUS, DEINO, ZWEILOUS, HYDREIGON, -1
+	db SNEASLER, HAWLUCHA, DEINO, ZWEILOUS, HYDREIGON, -1
 
 .SpecialAttackUpMons
 	db GENESECT, RAICHU, HOUNDOOM, -1
@@ -5146,8 +5122,7 @@ SwitchInEffects:
     farcall TransformSwitch
     ret
 .clearField
-	farcall DefogSwitch
-	ret
+    newfarjp DefogSwitch
 .umbreon
     farcall SpecialDefenseUpSwitch
     ; fallthrough
@@ -8163,7 +8138,7 @@ GiveExperiencePoints:
 	ld a, MON_POKERUS
 	call GetPartyParamLocation
 	ld a, [hl]
-	and a
+	and MON_POKERUS_MASK
 	pop bc
 	pop hl
 	jr z, .stat_exp_awarded
@@ -9412,6 +9387,7 @@ CleanUpBattleRAM:
 	xor a
 	ld [wStatsScreenFlags], a
 	ld [wBattleWeather], a
+	ld [wStrongWeather], a
     ld [wBattleTimeOfDay], a
 	ld [wLowHealthAlarm], a
 	ld [wBattleMode], a

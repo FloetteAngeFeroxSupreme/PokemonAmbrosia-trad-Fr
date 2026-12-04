@@ -32,9 +32,6 @@ SniperPokemon:
     db GROVYLE
     db SCEPTILE
     db SEADRA
-    db GIBLE
-    db GABITE
-    db GARCHOMP
     db CROBAT
     db -1
 
@@ -144,8 +141,6 @@ TechnicianPokemon:
     db VENUSAUR
     db MARILL
     db AZUMARILL
-    db DRILBUR
-    db EXCADRILL
     db -1
 
 MagicGuardPokemon:
@@ -162,6 +157,23 @@ MagicGuardPokemon:
     db YVELTAL
     db LOPUNNY
     db DEOXYS
+    db MIMIKYU
+    db MISMAGIUS
+    db MILOTIC
+    db RAPIDASH
+    db -1
+
+ContactDamagePokemon:
+    db FERROSEED
+    db FERROTHORN
+    db GIBLE
+    db GABITE
+    db GARCHOMP
+    db DRILBUR
+    db EXCADRILL
+    db AERODACTYL
+    db CLOYSTER
+    db GROUDON
     db -1
 
 ClearBodyPokemon:
@@ -186,8 +198,34 @@ SolidRockPokemon:
     db BELDUM
     db METANG
     db METAGROSS
+    db -1
+
+PUSHS
+SECTION FRAGMENT "Delta Stream", ROMX
+
+DeltaStreamPokemon:
     db RAYQUAZA
     db -1
+
+POPS
+
+PUSHS
+SECTION FRAGMENT "Strong Weather", ROMX
+
+StrongWeatherSourcePokemon:
+    db GROUDON
+    db KYOGRE
+    db RAYQUAZA
+    db -1
+
+StrongWeatherBypassPokemon:
+    db KYOGRE
+    db GROUDON
+    db RAYQUAZA
+    db ARCEUS
+    db -1
+
+POPS
 
 IronFistPokemon:
     db MELTAN

@@ -1028,22 +1028,26 @@ GetPlayerOrMonPalettePointer:
 	ret
 
 GetPlayerPalettePointer:
-	push de
 	ld a, [wInvading]
 	and a
 	jr z, .check_mark
 	ld hl, DeepRedPlayerPalette
-	jr .done
+	ret
 
 .check_mark
 	ld a, [wMarkOfGod]
 	and a
 	jr z, .normal
 	ld hl, GoldPlayerPalette
-	jr .done
+	ret
 
 .normal
 	ld a, [wPlayerColor]
+	call GetPlayerPresetPalettePointer
+	newfarjp ResolvePlayerCustomPalette
+
+GetPlayerPresetPalettePointer::
+	push de
 	cp NUM_PLAYER_COLORS
 	jr c, .got_color
 	xor a
@@ -1054,7 +1058,6 @@ GetPlayerPalettePointer:
 	ld d, 0
 	ld hl, RedPlayerPalette
 	add hl, de
-.done
 	pop de
 	ret
 
@@ -1079,6 +1082,17 @@ GetTrainerPalettePointer:
 	add hl, hl
 	ld bc, TrainerPalettes
 	add hl, bc
+	ret
+
+LoadDexGridMonPalette::
+	call _GetMonPalettePointer
+	ld a, [wBattleTimeOfDay]
+	push af
+	xor a
+	ld [wBattleTimeOfDay], a
+	call LoadPalette_White_Col1_Col2_Black
+	pop af
+	ld [wBattleTimeOfDay], a
 	ret
 
 GetMonPalettePointer:

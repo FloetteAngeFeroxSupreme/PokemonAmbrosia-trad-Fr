@@ -17,9 +17,11 @@ BattleCommand_LeechSeed:
 	pop de
 .got_levels
 	ld a, [de]
-	sla a ; DevNote - LeechSeed doesn't work on foes over twice your level
-	sub [hl]
-	jr c, .grass
+	ld b, a
+	ld c, [hl]
+	call GetOpposingMon
+	newfarcall LeechSeedTargetLevelTooHigh
+	jr c, .level_too_high
 
 	ld de, wEnemyMonType1
 	ldh a, [hBattleTurn]
@@ -48,6 +50,11 @@ BattleCommand_LeechSeed:
 .grass
 	call AnimateFailedMove
 	jp PrintDoesntAffect
+
+.level_too_high
+	call AnimateFailedMove
+	ld hl, LeechSeedLevelTooHighText
+	jp StdBattleTextbox
 
 .evaded
 	call AnimateFailedMove

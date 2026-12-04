@@ -158,6 +158,15 @@ SECTION "Battle Core 2", ROMX
 
 INCLUDE "data/battle/effect_command_pointers.asm"
 INCLUDE "engine/battle/core2.asm"
+INCLUDE "engine/battle/held_item_effects.asm"
+
+SECTION FRAGMENT "Delta Stream", ROMX
+
+INCLUDE "engine/battle/delta_stream.asm"
+
+SECTION FRAGMENT "Strong Weather", ROMX
+
+INCLUDE "engine/battle/strong_weather.asm"
 
 SECTION "bank10", ROMX
 
@@ -311,6 +320,23 @@ INCLUDE "engine/events/magnet_train.asm"
 INCLUDE "engine/battle/battlestart_copytilemapatonce.asm"
 INCLUDE "engine/sprite_anims/core.asm"
 INCLUDE "engine/gfx/mon_icons.asm"
+
+
+SECTION "Battle VS Intro", ROMX
+
+INCLUDE "engine/battle/vs_intro.asm"
+
+
+SECTION "Appearance Preview", ROMX, BANK[122]
+
+INCLUDE "engine/menus/look_preview.asm"
+INCLUDE "engine/menus/look_rgb.asm"
+
+
+SECTION "Pokemon Palette Codec", ROMX, BANK[122]
+
+INCLUDE "engine/gfx/pokemon_custom_palettes.asm"
+INCLUDE "engine/gfx/pokemon_rgb_codec.asm"
 
 
 SECTION "bank24", ROMX
@@ -624,7 +650,6 @@ SECTION "Battle Tower Trainer Data", ROMX
 INCLUDE "data/battle_tower/unknown.asm"
 INCLUDE "engine/player_sprite_choice.asm"
 INCLUDE "engine/pokegear/map_name.asm"
-INCLUDE "engine/gfx/pokemon_custom_palettes.asm"
 INCLUDE "engine/overworld/multi_select_menu.asm"
 INCLUDE "engine/menus/game_speed_menu.asm"
 INCLUDE "engine/battle/anim_hp_bar.asm"
@@ -660,6 +685,9 @@ INCLUDE "engine/events/odd_egg.asm"
 
 SECTION "Nayru Pokedex", ROMX
 INCLUDE "engine/pokedex/pokedex.asm"
+
+SECTION "Pokedex Grid", ROMX, ALIGN[8]
+INCLUDE "engine/pokedex/pokedex_grid.asm"
 
 SECTION "Custom GFX", ROMX
 INCLUDE "gfx/rangi_gfx.asm"

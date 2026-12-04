@@ -127,7 +127,6 @@ wDebugFlags:: db
 wGameLogicPaused:: db
 wSpriteUpdatesEnabled:: db
 
-wPlayerComplexionChoice::
 wUnusedScriptByte:: db
 
 wMapTimeOfDay:: db
@@ -364,7 +363,7 @@ wBattleMon:: battle_struct wBattleMon
 	ds 2
 
 wWildMon:: db
-	ds 1
+wDirectHitPending:: db
 
 wEnemyTrainerItem1:: db
 wEnemyTrainerItem2:: db
@@ -558,7 +557,7 @@ wPlayerReflectCount:: db
 wEnemySafeguardCount:: db
 wEnemyLightScreenCount:: db
 wEnemyReflectCount:: db
-	ds 1
+wStrongWeather:: db
 
 	;ds 1
 
@@ -667,7 +666,7 @@ wTimeSetBufferEnd::
 NEXTU
 ; hall of fame temp struct
 wHallOfFameTemp:: hall_of_fame wHallOfFameTemp
-wHOFTeamPalettePairs:: ds PARTY_LENGTH
+wHOFTeamPalettePairs:: ds PARTY_LENGTH * MON_PALETTE_RECORD_SIZE
 wHOFTeamPalettePairsEnd::
 	assert wHOFTeamPalettePairs - wHallOfFameTemp == HOF_LENGTH
 	assert wHOFTeamPalettePairsEnd - wHallOfFameTemp <= 200
@@ -1020,7 +1019,7 @@ SECTION UNION "Overworld Map", WRAM0
 ; Hall of Fame data
 wHallOfFamePokemonList:: hall_of_fame wHallOfFamePokemonList
 ; Ceremony-only palette pairs follow the saved-format buffer without extending it.
-wHallOfFamePalettePairs:: ds PARTY_LENGTH
+wHallOfFamePalettePairs:: ds PARTY_LENGTH * MON_PALETTE_RECORD_SIZE
 wHallOfFamePalettePairsEnd::
 	assert wHallOfFamePalettePairs - wHallOfFamePokemonList == HOF_LENGTH
 
@@ -1379,6 +1378,14 @@ ENDU
 endc
 
 
+SECTION "Player Palette RAM", WRAM0
+
+wResolvedPlayerPalette:: ds 2 * COLOR_SIZE
+wLookRGBOffset:: db
+wLookRGBComponents:: ds 3
+wMonResolvedPalette:: ds 2 * COLOR_SIZE
+
+
 SECTION "Video", WRAM0
 
 UNION
@@ -1621,7 +1628,7 @@ else
 wPokedexStatus::
 wPrevDexEntryBackup:: db
 endc
-wUnusedPokedexByte:: db
+wDexGridToEntry:: db
 
 NEXTU
 ; pokegear
@@ -1786,6 +1793,17 @@ wMenuData_ItemsPointerAddr:: dw
 wMenuData_ScrollingMenuFunction1:: ds 3
 wMenuData_ScrollingMenuFunction2:: ds 3
 wMenuData_ScrollingMenuFunction3:: ds 3
+
+NEXTU
+wLookPreviewMenu::
+wLookPreviewOptionCount:: db
+wLookPreviewFlags:: db
+wLookPreviewTitle:: dw
+wLookPreviewOptions:: dw
+wLookPreviewUpdate:: dw
+wLookPreviewCursor:: dw
+wLookPreviewMenuEnd::
+wLookMonPalette:: ds MON_PALETTE_RECORD_SIZE
 ENDU
 wMenuDataEnd::
 
@@ -3386,7 +3404,10 @@ wPlayerMonSelection:: ds 3
 wdc5f:: db
 wdc60:: db
 
-	ds 18
+wPlayerCustomPaletteSignature:: dw
+wPlayerCustomSkin:: dw
+wPlayerCustomHair:: dw
+	ds 12
 
 wStepCount:: db
 wPoisonStepCount:: db
@@ -3652,7 +3673,14 @@ wMagnetTrainPlayerSpriteInitX:: db
 
 	ds 106
 
+UNION
 wLYOverridesBackup:: ds SCREEN_HEIGHT_PX
+NEXTU
+wBattleVSPortraitScroll:: db
+wBattleVSNameScroll:: db
+wBattleVSShakeTimer:: db
+wBattleVSScrollTimer:: db
+ENDU
 wLYOverridesBackupEnd::
 
 
@@ -3794,3 +3822,57 @@ wWindowStack:: ds $1000 - 1
 wWindowStackBottom:: ds 1
 
 ENDSECTION
+
+SECTION "Pokedex Grid WRAM", WRAMX, BANK[2], ALIGN[4]
+
+wDexGridCleanStrips:: ds 3 * 19 tiles
+UNION
+wDexGridTopA:: ds 2 * 12 tiles
+NEXTU
+wDexGridTopB:: ds 2 * 12 tiles
+NEXTU
+wDexGridScroll:: ds 9 tiles
+wDexGridOverlay:: ds 3 * 5 tiles
+wDexGridPatch:: ds 2 * 5 tiles
+ENDU
+
+
+wDexGridIcons:: ds 15 * 4 tiles
+
+wDexGridIndex:: db
+wDexGridTopRow:: db
+wDexGridPrevTopRow:: db
+wDexGridSpecies:: db
+wDexGridReloadIcons:: db
+wDexGridColor:: db
+wDexGridCanvas:: dw
+wDexGridCanvasW:: db
+wDexGridStride:: dw
+wDexGridRowLo:: db
+wDexGridRowHi:: db
+wDexGridRowMask:: db
+wDexGridGlyph:: ds 8
+wDexGridNumBuf:: ds 4
+wDexGridCell:: db
+wDexGridCellCol:: db
+wDexGridCellSpecies:: db
+wDexGridCursorRow:: db
+wDexGridStripRow:: db
+wDexGridT0:: db
+wDexGridTCount:: db
+wDexGridOverlayRow:: db
+wDexGridOverlayPal:: ds 5
+wDexGridTmp:: ds 2
+wDexGridMapOffset:: dw
+wDexGridName:: ds MON_NAME_LENGTH
+wDexGridPalKeys:: ds 8
+wDexGridCellMon:: ds 15
+wDexGridCellFlags:: ds 15
+wDexGridOldCursorRow:: db
+wDexGridOldT0:: db
+wDexGridOldTCount:: db
+wDexGridFullTilemap:: db
+wDexGridTopPending:: db
+wDexGridPushOld:: db
+wDexGridPushNew:: db
+wDexGridPicSource:: dw

@@ -38,6 +38,8 @@ DoTurn:
 	call UpdateMoveData
 
 DoMove:
+	xor a
+	ld [wDirectHitPending], a
 ; Get the user's move effect.
 	ld a, BATTLE_VARS_MOVE_EFFECT
 	call GetBattleVar
@@ -992,6 +994,8 @@ BattleCommand_DoTurn:
 	jr z, .lock
 	cp HELD_CHOICE_SPECS
 	jr z, .lock
+	cp HELD_CHOICE_SCARF
+	jr z, .lock
 	jr .continue
 .lock
 	ld a, BATTLE_VARS_SUBSTATUS5
@@ -1363,6 +1367,11 @@ BattleCommand_Stab:
 	ret
 
 .check_chart
+	call GetOpposingMon
+	newfarcall HasDeltaStream
+	jr nc, .start_chart
+	newfarcall ApplyDeltaStreamTypes
+.start_chart
 	ld hl, TypeMatchups ; load the type matchups in hl
 
 .TypesLoop: ; we loop through type matchups
@@ -1458,7 +1467,7 @@ BattleCommand_Stab:
 	jp .TypesLoop
 
 .end
-	call BattleCheckTypeMatchup
+	newfarcall BattleCheckTypeMatchup
 	call ApplyFinalSuperEffectiveDamageModifiers
 	ld a, [wTypeMatchup]
 	ld b, a
@@ -1536,18 +1545,14 @@ CheckStealthRockTypeMatchup:
 	ld a, ROCK
 	jr CheckTypeMatchup
 
-BattleCheckTypeMatchup:
-	ld hl, wEnemyMonType1
-	ldh a, [hBattleTurn]
-	and a
-	jr z, .get_type
-	ld hl, wBattleMonType1
-.get_type
-	ld a, BATTLE_VARS_MOVE_TYPE
-	call GetBattleVar ; preserves hl, de, and bc
-	call CheckTypeMatchup
-	farcall ApplyBattleMoveTypeMatchupOverrides
-	ret
+CheckTypeMatchupWithDefenderTypes:
+	push hl
+	push de
+	push bc
+	ld b, d
+	ld c, e
+	ld d, a
+	jr CheckTypeMatchup.WithTypes
 
 CheckTypeMatchup:
 ; BUG: AI makes a false assumption about CheckTypeMatchup (see docs/bugs_and_glitches.md)
@@ -1559,6 +1564,7 @@ CheckTypeMatchup:
 	ld b, [hl]
 	inc hl
 	ld c, [hl]
+.WithTypes
 	ld a, EFFECTIVE
 	ld [wTypeMatchup], a
 	ld hl, TypeMatchups
@@ -1629,7 +1635,7 @@ BattleCommand_ResetTypeMatchup:
 	jr .immune
 
 .check_type_chart
-	call BattleCheckTypeMatchup
+	newfarcall BattleCheckTypeMatchup
 	ld a, [wTypeMatchup]
 	and a
 	ld a, EFFECTIVE
@@ -2353,6 +2359,11 @@ BattleCommand_ApplyDamage:
 	bit SUBSTATUS_SUBSTITUTE, a
 	ret nz
 
+	ld hl, wCurDamage
+	ld a, [hli]
+	or [hl]
+	ld [wDirectHitPending], a
+
 	ld de, wPlayerDamageTaken + 1
 	ldh a, [hBattleTurn]
 	and a
@@ -2526,29 +2537,8 @@ BattleCommand_SuperEffectiveText:
 	jp StdBattleTextbox
 
 BattleCommand_CheckFaint:
-; DevNote - right here we first apply life orb recoil
-    push hl
-	call GetUserItem
-	ld a, b
-	cp HELD_LIFE_ORB
-	pop hl
-	jr nz, .noLifeOrb
-
-; Pokemon who are immune to residual damage (magic guard) take no recoil
-;    call GetCurrentMon
-;    cp CLEFABLE
-;    jp z, .noLifeOrb
-;    cp ARCEUS
-;    jp z, .noLifeOrb
-;    cp ALAKAZAM
-;    jp z, .noLifeOrb
-
-; apply recoil
-	ld hl, LifeOrbRecoilText
-	call StdBattleTextbox
-	farcall GetTenthMaxHP
-	farcall SubtractHPFromUser
-.noLifeOrb
+	newfarcall ApplyHitRecoil
+	call c, EndMoveEffect
 ; checkfaint
 
 ; Faint the opponent if its HP reached zero
@@ -2645,6 +2635,18 @@ BattleCommand_CheckFaint:
 
 BattleCommand_BuildOpponentRage:
     ret
+
+BattleUserHasMagicGuard:
+	call GetCurrentMon
+	ld hl, MagicGuardPokemon
+	ld de, 1
+	jp IsInArray
+
+OpponentHasContactDamageAbility:
+	call GetOpposingMon
+	ld hl, ContactDamagePokemon
+	ld de, 1
+	jp IsInArray
 
 BattleCommand_RageDamage:
 	ret
@@ -7080,6 +7082,22 @@ INCLUDE "engine/battle/move_effects/toxic_spikes.asm"
 INCLUDE "engine/battle/move_effects/sticky_web.asm"
 
 INCLUDE "engine/battle/move_effects/trick_room.asm"
+
+TryWeatherMove:
+	ld b, FIELD_EFFECT_DURATION
+	newfarcall TryStartBattleWeather
+	jr c, WeatherMoveBlocked
+	ret nz
+	call AnimateFailedMove
+	call PrintButItFailed
+	scf
+	ret
+
+WeatherMoveBlocked:
+	call AnimateFailedMove
+	newfarcall PrintStrongWeatherBlocked
+	scf
+	ret
 
 INCLUDE "engine/battle/move_effects/defog.asm"
 

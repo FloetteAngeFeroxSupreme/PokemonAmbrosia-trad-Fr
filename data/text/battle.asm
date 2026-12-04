@@ -673,6 +673,16 @@ LifeOrbRecoilText:
     line "life orb recoil"
     prompt
 
+ContactDamageRecoilText:
+	text "<USER>"
+	line "hurt by contact!"
+	prompt
+
+RockyHelmetRecoilText:
+	text "Foes Rocky Helmet"
+	line "inflicts damage!"
+	prompt
+
 DefenseModeText:
     text "Aegislash"
     line "Defense stance"
@@ -1160,6 +1170,11 @@ ReleasedByText:
 	cont "<TARGET>!"
 	prompt
 
+LeechSeedLevelTooHighText:
+	text "Target level"
+	line "too high!"
+	prompt
+
 ShedLeechSeedText:
 	text "<USER>"
 	line "shed Leech Seed!"
@@ -1168,6 +1183,11 @@ ShedLeechSeedText:
 BlewSpikesText:
 	text "<USER>"
 	line "blew away hazards!"
+	prompt
+
+DefogSwitchText:
+	text "<USER>"
+	line "swept the field!"
 	prompt
 
 ClearFieldText:
@@ -1277,4 +1297,9 @@ ItStartedToHailText:
 PeltedByHailText:
 	text "<USER>"
 	line "is pelted by Hail!"
+	prompt
+
+StrongWeatherBlockedText:
+	text "The weather is"
+	line "too strong!"
 	prompt

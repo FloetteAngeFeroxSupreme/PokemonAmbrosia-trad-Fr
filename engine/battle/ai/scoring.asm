@@ -31,6 +31,10 @@ AI_MagicGuardPokemon:
     db YVELTAL
     db LOPUNNY
     db DEOXYS
+    db MIMIKYU
+    db MISMAGIUS
+    db MILOTIC
+    db RAPIDASH
     db $FF
 
 ; Shared battle/AI ability-immunity data lives here for bank-space reasons.
@@ -1577,12 +1581,12 @@ AI_Smart_LeechSeed:
 	cp GRASS
 	jr z, .discourage
 
-; don't use on foes twice our level
-	ld a, [wBattleMonLevel]
-	srl a
-	ld b, a
 	ld a, [wEnemyMonLevel]
-	sub b
+	ld b, a
+	ld a, [wBattleMonLevel]
+	ld c, a
+	ld a, [wBattleMonSpecies]
+	call LeechSeedTargetLevelTooHigh
 	jr c, .discourage
 
 ; never use against Pokemon with magic guard
@@ -2097,7 +2101,7 @@ AI_Smart_Encore:
 	ld a, [wEnemyMoveStruct + MOVE_TYPE]
 	and TYPE_MASK
 	ld hl, wEnemyMonType1
-	predef CheckTypeMatchup
+	newfarcall CheckMatchupAgainstEnemy
 
 	pop hl
 	ld a, [wTypeMatchup]
@@ -4299,6 +4303,8 @@ DoesEnemyHaveChoiceItem:
 	jr z, .yes
 	cp HELD_CHOICE_SPECS
 	jr z, .yes
+	cp HELD_CHOICE_SCARF
+	jr z, .yes
 	pop de
 	pop hl
 	xor a
@@ -5719,6 +5725,19 @@ IsPokemonUber:
 .yes
     scf
     ret
+
+LeechSeedTargetLevelTooHigh:
+	call IsPokemonUber
+	ld a, b
+	jr c, .compare
+	add a
+	jr c, .within_range
+.compare
+	cp c
+	ret
+.within_range
+	and a
+	ret
 
 DoesPokemonHaveMagicGuard:
     push hl

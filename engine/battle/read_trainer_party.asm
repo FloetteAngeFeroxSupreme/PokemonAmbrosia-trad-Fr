@@ -66,6 +66,78 @@ ApplyEasyModeLevelReduction:
 	ld b, a
 	ret
 
+IsBossScalingTrainerClass:
+	cp INVADER
+	ret z
+	cp SOLDIER
+	ret
+
+ApplyHardModeBossLevelBonus:
+	call GetTrainerBattleDifficultyMode
+	cp DIFFICULTY_HARD
+	ret nz
+
+	ld a, [wBattleType]
+	cp BATTLETYPE_BATTLE_FRONTIER
+	ret z
+
+	ld a, [wOtherTrainerClass]
+	cp ROLE_PLAYER_NORMAL
+	ret z
+	cp ROLE_PLAYER_SHINY
+	ret z
+	cp DAD
+	ret z
+
+	call IsBossScalingTrainerClass
+	jr z, .check_level
+	ld a, [wBattleType]
+	cp BATTLETYPE_BOSS_BATTLE
+	ret nz
+
+.check_level
+	ld a, [wCurPartyLevel]
+	cp 101
+	ret nc
+
+	push de
+	ld de, EVENT_BEAT_CRYSTAL_7
+	ld a, [wNewGamePlus]
+	and a
+	jr z, .check_bonus_event
+	ld de, EVENT_BEAT_RED
+.check_bonus_event
+	call .check_event
+	jr nz, .add_ten
+
+	ld a, [wCurPartyLevel]
+	cp 96
+	jr nc, .done
+	ld a, [wVictoryRoadSceneID]
+	and a
+	jr z, .done
+
+	ld a, 5
+	jr .apply
+
+.add_ten
+	ld a, 10
+
+.apply
+	ld hl, wCurPartyLevel
+	add [hl]
+	ld [hl], a
+.done
+	pop de
+	ret
+
+.check_event
+	ld b, CHECK_FLAG
+	call EventFlagAction
+	ld a, c
+	and a
+	ret
+
 ReadTrainerParty:
 	ld a, [wInBattleTowerBattle]
 	bit 0, a
@@ -160,6 +232,8 @@ ReadTrainerPartyPieces:
     jr z, .normal
     cp ROLE_PLAYER_SHINY
     jr z, .normal
+    cp DAD
+    jr z, .normal
 
     ; Only hard mode gets the legacy scaling path. Easy stays with normal.
     ld a, [wDifficulty]
@@ -174,13 +248,11 @@ ReadTrainerPartyPieces:
 	; trainer classes that still scale all the way to the full level cap on
 	; base-game hard mode
 	ld a, [wOtherTrainerClass]
-	cp INVADER
+	call IsBossScalingTrainerClass
 	jr z, .scale
 	cp EXECUTIVEM
     jr z, .scale
     cp EXECUTIVEF
-    jr z, .scale
-    cp SOLDIER
     jr z, .scale
     cp KIMONO_GIRL
     jr z, .scale
@@ -233,6 +305,7 @@ ReadTrainerPartyPieces:
 	ld [wCurPartySpecies], a
 	push hl
 	call MaybeUpgradeScaledTrainerSpecies
+	call ApplyHardModeBossLevelBonus
 	pop hl
 	pop bc
 

@@ -107,7 +107,6 @@ DEF KRIS EQU __trainer_class__
 	const MASTER_LANCE
 	const LANCE_DRAGONITE
 	const LANCE_ARCADE
-	const LANCE_HARD
 	const LANCE_DRAGONITE_100
 
 	trainerclass BROCK ; 11
@@ -907,5 +906,6 @@ DEF KRIS EQU __trainer_class__
 	const JOY2
 	const JOY3
 	const JOY4
+	const JOY5
 
 DEF NUM_TRAINER_CLASSES EQU __trainer_class__ - 1

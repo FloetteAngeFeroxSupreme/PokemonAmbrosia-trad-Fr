@@ -31,13 +31,9 @@ DoubleSwitchInEffects:
 	ret
 
 RainSwitch:
-    ld a, [wBattleWeather]
-    cp WEATHER_RAIN
-    ret z
 	ld a, WEATHER_RAIN
-	ld [wBattleWeather], a
-	ld a, 255
-	ld [wWeatherCount], a
+	call TrySwitchWeather
+	ret z
     ld a, [wBattleHasJustStarted]
     and a
     ret nz
@@ -47,13 +43,9 @@ RainSwitch:
 	jp StdBattleTextbox
 
 SunSwitch:
-    ld a, [wBattleWeather]
-    cp WEATHER_SUN
-    ret z
-    ld a, WEATHER_SUN
-	ld [wBattleWeather], a
-	ld a, 255
-	ld [wWeatherCount], a
+	ld a, WEATHER_SUN
+	call TrySwitchWeather
+	ret z
     ld a, 0
 	ld [wBattleTimeOfDay], a
 	farcall _CGB_BattleColors
@@ -66,13 +58,9 @@ SunSwitch:
 	jp StdBattleTextbox
 
 SandSwitch:
-    ld a, [wBattleWeather]
-    cp WEATHER_SANDSTORM
-    ret z
-    ld a, WEATHER_SANDSTORM
-	ld [wBattleWeather], a
-	ld a, 255
-	ld [wWeatherCount], a
+	ld a, WEATHER_SANDSTORM
+	call TrySwitchWeather
+	ret z
     ld a, [wBattleHasJustStarted]
     and a
     ret nz
@@ -82,13 +70,9 @@ SandSwitch:
 	jp StdBattleTextbox
 
 HailSwitch:
-    ld a, [wBattleWeather]
-    cp WEATHER_HAIL
-    ret z
-    ld a, WEATHER_HAIL
-	ld [wBattleWeather], a
-	ld a, 255
-	ld [wWeatherCount], a
+	ld a, WEATHER_HAIL
+	call TrySwitchWeather
+	ret z
     ld a, [wBattleHasJustStarted]
     and a
     ret nz
@@ -96,6 +80,14 @@ HailSwitch:
 	farcall Call_PlayBattleAnim
 	ld hl, ItStartedToHailText
 	jp StdBattleTextbox
+
+TrySwitchWeather:
+	ld b, 255
+	newfarcall TryStartSwitchInWeather
+	ret nc
+	newfarcall PrintStrongWeatherBlocked
+	xor a
+	ret
 
 SpikesSwitch:
 	ld hl, wEnemyScreens
@@ -235,13 +227,55 @@ NaturalCure:
     ld hl, NaturalCureText
     jp StdBattleTextbox
 
+DEF DEFOG_SWITCH_HAZARD_MASK EQU (1 << SCREENS_SPIKES) | (1 << SCREENS_STEALTH_ROCK) | (1 << SCREENS_TOXIC_SPIKES) | (1 << SCREENS_STICKY_WEB)
+DEF DEFOG_SWITCH_SCREEN_MASK EQU (1 << SCREENS_SAFEGUARD) | (1 << SCREENS_LIGHT_SCREEN) | (1 << SCREENS_REFLECT)
+
 DefogSwitch:
-    call AnyFieldEffectPresent
-    ret nc
+    newfarcall ClearDefogSwitchWeather
+    push af
+    ld hl, wPlayerScreens
+    ld de, wEnemyScreens
+    ld bc, wEnemySafeguardCount
+    ldh a, [hBattleTurn]
+    and a
+    jr z, .clear
+    ld hl, wEnemyScreens
+    ld de, wPlayerScreens
+    ld bc, wPlayerSafeguardCount
+.clear
+    ld a, [hl]
+    and DEFOG_SWITCH_HAZARD_MASK
+    push af
+    xor [hl]
+    ld [hl], a
+
+    ld a, [de]
+    and DEFOG_SWITCH_SCREEN_MASK
+    jr z, .no_screens
+    ld h, a
+    ld a, [de]
+    xor h
+    ld [de], a
+    xor a
+    ld [bc], a
+    inc bc
+    ld [bc], a
+    inc bc
+    ld [bc], a
+    pop af
+    pop af
+    jr .animate
+.no_screens
+    pop af
+    ld b, a
+    pop af
+    or b
+    ret z
+.animate
     ld de, DEFOG
     call PlayAnimationIfNeeded
-    callfar BattleCommand_Defog
-	ret
+    ld hl, DefogSwitchText
+    jp StdBattleTextbox
 
 TauntSwitch:
 	call BattleCommand_CheckDeathImmunity_Core2
@@ -286,46 +320,6 @@ LeechSeedSwitch:
 SubSwitch:
     callfar BattleCommand_Substitute
 	ret
-
-AnyFieldEffectPresent:
-    ld a, [wFieldWeather]
-    cp WEATHER_NONE
-    jr nz, .yes
-    ld a, [wBattleWeather]
-    cp WEATHER_NONE
-    jr nz, .yes
-    ld a, [wPlayerScreens]
-    call AnyScreensUp
-    jr c, .yes
-    ld a, [wEnemyScreens]
-    call AnyScreensUp
-    jr c, .yes
-    xor a
-    ret
-.yes
-    scf
-    ret
-
-AnyScreensUp:
-	bit SCREENS_SAFEGUARD, a
-	jr nz, .yes
-	bit SCREENS_LIGHT_SCREEN, a
-	jr nz, .yes
-	bit SCREENS_REFLECT, a
-	jr nz, .yes
-	bit SCREENS_SPIKES, a
-	jr nz, .yes
-	bit SCREENS_STEALTH_ROCK, a
-	jr nz, .yes
-	bit SCREENS_TOXIC_SPIKES, a
-	jr nz, .yes
-	bit SCREENS_STICKY_WEB, a
-	jr nz, .yes
-	xor a
-	ret
-.yes
-    scf
-    ret
 
 ScreenBreakSwitch:
 	ldh a, [hBattleTurn]
@@ -1816,11 +1810,11 @@ StatsInfoBoxLoop:
 	ld a, b
 	cp 10
 	jr c, .player_speed
-	farcall LoadEnemyEffectiveSpeed
+	call LoadEnemyEffectiveSpeed
 	ld de, hEnemyMonSpeed
 	jr .got_stat_ptr
 .player_speed
-	farcall LoadPlayerEffectiveSpeed
+	call LoadPlayerEffectiveSpeed
 	jr .player_effective_stat
 .effective_spattack
 	ld a, b
