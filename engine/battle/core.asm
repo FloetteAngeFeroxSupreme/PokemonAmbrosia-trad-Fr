@@ -1161,6 +1161,12 @@ CheckIfHPIsZero:
 	or [hl]
 	ret
 
+HasCoreMagicGuard:
+	ld hl, Core_MagicGuardPokemon
+
+	ld de, 1
+	jp IsInArray
+
 Core_MagicGuardPokemon:
     db CLEFAIRY
     db CLEFABLE
@@ -1179,34 +1185,6 @@ Core_MagicGuardPokemon:
     db MISMAGIUS
     db MILOTIC
     db RAPIDASH
-    db -1
-
-Core_SpikesImmunePokemon: ; magic guard + levitate
-    db CLEFAIRY
-    db CLEFABLE
-    db ABRA
-    db KADABRA
-    db ALAKAZAM
-    db ARCEUS
-    db SOLOSIS
-    db DUOSION
-    db REUNICLUS
-    db XERNEAS
-    db LOPUNNY
-    db GASTLY
-    db HAUNTER
-    db GENGAR
-    db MISDREAVUS
-    db MISMAGIUS
-    db WEEZING
-    db LATIAS
-    db LATIOS
-    db ROTOM
-    db MEW
-    db DEOXYS
-    db HYDREIGON
-    db UNOWN
-    db NOWN
     db -1
 
 Core_RegeneratorPokemon:
@@ -2748,8 +2726,7 @@ EnemyPartyMonEntrance:
 
 EnemyPartyMonEntrance_NoSwitchInEffects:
 	push af
-	xor a
-	ld [wEnemySwitchMonIndex], a
+	newfarcall PrepareAbilityFaintReplacement
 	call NewEnemyMonStatus
 	call ResetEnemyStatLevels
 	call BreakAttraction
@@ -4346,23 +4323,7 @@ ResetPlayerStatLevels:
 	ret
 
 InitEnemyMon:
-	ld a, [wCurPartyMon]
-	ld hl, wOTPartyMon1Species
-	call GetPartyLocation
-	ld de, wEnemyMonSpecies
-	ld bc, MON_OT_ID
-	call CopyBytes
-	ld bc, MON_DVS - MON_OT_ID
-	add hl, bc
-	ld de, wEnemyMonDVs
-	ld bc, MON_POKERUS - MON_DVS
-	call CopyBytes
-	inc hl
-	inc hl
-	inc hl
-	ld de, wEnemyMonLevel
-	ld bc, PARTYMON_STRUCT_LENGTH - MON_LEVEL
-	call CopyBytes
+	newfarcall CopyEnemyPartyBattleFields
 	ld a, [wEnemyMonSpecies]
 	ld [wCurSpecies], a
 	call GetBaseData
@@ -4477,6 +4438,7 @@ SendOutPlayerMon:
 
 NewBattleMonStatus:
 	xor a
+	ld [wEnemyFirstKOMove], a
 	ld [wLastPlayerCounterMove], a
 	ld [wLastEnemyCounterMove], a
 	ld [wLastPlayerMove], a
@@ -4577,9 +4539,7 @@ SpikesDamage:
     push de
 	push bc
 	call GetCurrentMonCore
-	ld hl, Core_SpikesImmunePokemon
-	ld de, 1
-	call IsInArray
+	newfarcall HasSpikesImmunity
 	pop bc
 	pop de
 	pop hl
@@ -4596,7 +4556,8 @@ SpikesDamage:
 	call StdBattleTextbox
 .skipSpikesText
 
-	call GetEighthMaxHP
+	call GetMaxHP
+	newfarcall GetSpikesHazardHP
 	call SubtractHPFromTarget
 	call WaitBGMap
 	jp .pop
@@ -4609,9 +4570,7 @@ SpikesDamage:
     push de
 	push bc
 	call GetCurrentMonCore
-	ld hl, Core_MagicGuardPokemon
-	ld de, 1
-	call IsInArray
+	call HasCoreMagicGuard
 	pop bc
 	pop de
 	pop hl
@@ -4634,19 +4593,8 @@ SpikesDamage:
 	ld l, e
 	callfar CheckStealthRockTypeMatchup
 	push de
-	ld a, [wTypeMatchup]
-	cp EFFECTIVE + 1
-	jr nc, .doubleDamage
-	cp EFFECTIVE - 1
-	jr c, .halfDamage
-	call GetEighthMaxHP
-	jr .finish
-.halfDamage
-    call GetSixteenthMaxHP
-    jr .finish
-.doubleDamage
-    call GetQuarterMaxHP
-.finish
+	call GetMaxHP
+	newfarcall GetStealthRockHazardHP
 	call SubtractHPFromTarget
 	call WaitBGMap
 	jp .pop
@@ -4929,9 +4877,9 @@ SwitchInEffects:
 	jp c, .atkUp
 
 	ld a, c
-	ld hl, .AttackDownMons
-	call IsInArray
-	jp c, .atkDown
+	newfarcall GetDefensiveSwitchInEffects
+	and SWITCH_IN_ATTACK_DOWN
+	jp nz, .atkDown
 
 	ld a, c
     cp WEEZING
@@ -4940,9 +4888,9 @@ SwitchInEffects:
     jp z, .hazeSwitch
 
 	ld a, c
-	ld hl, .SpecialAttackDownMons
-	call IsInArray
-	jp c, .spAtkDown
+	newfarcall GetDefensiveSwitchInEffects
+	and SWITCH_IN_SPECIAL_ATTACK_DOWN
+	jp nz, .spAtkDown
 
 	ld a, c
     cp AEGISLASH
@@ -4993,23 +4941,21 @@ SwitchInEffects:
     cp REUNICLUS
     jp z, .trickroom
 
-    cp MR__MIME
-    jp z, .bothScreens
-
 	ld a, c
 	ld hl, .ScreenBreakMons
 	call IsInArray
 	jp c, .screenBreak
 
 	ld a, c
-	ld hl, .ReflectMons
-	call IsInArray
-	jp c, .reflect
-
-	ld a, c
-	ld hl, .LightScreenMons
-	call IsInArray
-	jp c, .lightScreen
+	newfarcall GetDefensiveSwitchInEffects
+	and SWITCH_IN_REFLECT | SWITCH_IN_LIGHT_SCREEN
+	jr z, .noScreens
+	cp SWITCH_IN_REFLECT
+	jp z, .reflect
+	cp SWITCH_IN_LIGHT_SCREEN
+	jp z, .lightScreen
+	jp .bothScreens
+.noScreens
 
 	ld a, c
 	ld hl, .SafeguardMons
@@ -5037,12 +4983,6 @@ SwitchInEffects:
 .AttackUpMons
 	db ENTEI, LUCARIO, KINGAMBIT, -1
 
-.AttackDownMons
-	db SALAMENCE, ARCANINE, ARBOK, TAUROS, STARAPTOR, MAWILE, -1
-
-.SpecialAttackDownMons
-	db FLAREON, JYNX, MILTANK, LAPRAS, BAXCALIBUR, -1
-
 .SpecialDefenseUpMons
 	db CLEFABLE, SLOWPOKE, SLOWBRO, -1
 
@@ -5057,12 +4997,6 @@ SwitchInEffects:
 
 .ScreenBreakMons
 	db MEWTWO, DEOXYS, NOWN, -1
-
-.ReflectMons
-	db GALLADE, NINETALES_A, LATIOS, YVELTAL, -1
-
-.LightScreenMons
-	db AMPHAROS, ZAPDOS, GARDEVOIR, LATIAS, NINETALES, XERNEAS, -1
 
 .SafeguardMons
 	db MOLTRES, ESPEON, POLTEGEIST, PALKIA, -1
@@ -7293,18 +7227,7 @@ LoadEnemyMon:
 	ld a, [wCurPartyLevel]
 	ld [wEnemyMonLevel], a
 ; Fill stats
-	ld de, wEnemyMonMaxHP
-	ld b, FALSE
-	ld hl, wEnemyMonDVs - (MON_DVS - MON_STAT_EXP + 1)
-	ld a, [wBattleMode]
-	cp TRAINER_BATTLE
-	jr nz, .no_stat_exp
-	ld a, [wCurPartyMon]
-	ld hl, wOTPartyMon1StatExp - 1
-	call GetPartyLocation
-	ld b, TRUE
-.no_stat_exp
-	predef CalcMonStats
+	newfarcall CalculateIncomingEnemyStats
 
 ; If we're in a trainer battle,
 ; get the rest of the parameters from the party struct
